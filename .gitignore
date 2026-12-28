@@ -1,0 +1,27 @@
+# Local builds
+*.exe
+*.pdb
+*.obj
+*.user
+*.suo
+.vs/
+bin/
+obj/
+
+# Local tests and any application data copied here
+test-output/
+qa_*/
+/empty.png
+/full.png
+/selected.png
+shelf.json
+shelf.json.*.tmp
+Suishoudou/
+Images/
+
+# Local system and editor files
+Thumbs.db
+Desktop.ini
+.DS_Store
+.env
+.env.*
