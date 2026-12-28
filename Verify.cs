@@ -55,10 +55,17 @@ internal sealed partial class Pocket {
     static int Verify(){
         try{
             var app=new Application();Shelf.Root=Path.GetFullPath("qa_"+Guid.NewGuid().ToString("N").Substring(0,7));
+            SnipPixels.Run();
+            Assert(SnipWindows.Run()==0,"screen window tests");
+            Assert(Snip.LastDisplays.Contains("3840 × 2160") && Snip.LastDisplays.Contains("(-3840, -500)"), "display info");
             PocketMenus.ConfigureToolTips();
             var w=new Pocket();w.Opacity=0;w.ShowActivated=false;w.ShowInTaskbar=false;w.Show();w.UpdateLayout();w.Hide();
             Snap(w.root,446,642,"empty");Console.WriteLine("empty layout rendered");
             MenuPreview(w);
+            var help=w.HelpContent("本机识别 · 简体中文","主屏  1920 × 1080 · 100% · (0, 0)\n副屏  3840 × 2160 · 150% · (-3840, -500)");
+            var info=(Border)help.Children[help.Children.Count-1];
+            info.Measure(new Size(334,400));
+            Snap(info,334,(int)Math.Ceiling(info.DesiredSize.Height),"menu-display-info");
             var text="周末去山里走走，记得带相机。";
             var body=new DataObject();body.SetText(text);Assert(w.Accept(body),"text input");
             Assert(w.Accept(body)&&w.shelf.Items.Count==1,"duplicate text");

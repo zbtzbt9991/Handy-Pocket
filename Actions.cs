@@ -137,13 +137,20 @@ internal sealed partial class Pocket{
     }
     async void ScreenShot(){
         if(busy)return;
-        bool show=IsVisible,wasSmall=little!=null&&little.IsVisible;busy=true;
+        bool show=IsVisible,wasSmall=little!=null&&little.IsVisible;
         try{
-            Hide();if(wasSmall)little.Hide();if(toast!=null)toast.Hide();await Task.Delay(165);var img=Snip.Capture();
+            BitmapSource img;
+            busy=true;
+            try{
+                Hide();
+                if(wasSmall)little.Hide();
+                if(toast!=null)toast.Hide();
+                await Task.Delay(165);
+                img=await Snip.CaptureAsync();
+            }finally{busy=false;}
             if(img==null){if(show)Present();else if(wasSmall)little.Show();return;}
             Present();shelf.AddPicture(img,"截图");Store();Flash("截图已收下 · 点文字图标提取内容");
         }catch(Exception ex){Present();Flash("截图失败 · "+ex.Message);}
-        finally{busy=false;}
     }
     async void Recognize(Piece p){
         if(working){Flash("上一张图片还在识别");return;}

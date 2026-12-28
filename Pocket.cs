@@ -16,7 +16,7 @@ using Forms=System.Windows.Forms;
 [assembly: AssemblyTitle("随手兜")]
 [assembly: AssemblyProduct("随手兜")]
 [assembly: AssemblyDescription("桌面浮动收纳和贴屏工具")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
 internal sealed partial class Pocket{
     [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
     [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
@@ -62,7 +62,7 @@ internal sealed partial class Pocket{
         if(id==3)ScreenShot();
     }
     public void Present(){
-        if(closing||busy&&IsVisible&&!IsEnabled)return;
+        if(closing||busy)return;
         if(little!=null)little.Hide();if(toast!=null)toast.Hide();
         if(!IsVisible)Show();
         if(WindowState!=WindowState.Normal)WindowState=WindowState.Normal;
@@ -128,7 +128,13 @@ internal sealed partial class Pocket{
         string status;try{status=LocalOcr.Status();}catch{status="本机文字识别不可用";}
         var w=new Window{Title="随手兜  ·  使用说明",Width=410,Height=565,MaxHeight=SystemParameters.WorkArea.Height-15,ResizeMode=ResizeMode.NoResize,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
         U.Decorate(w);
-        var a=U.V(U.H(U.Img(U.Art("logo.png"),42,41),U.Margin(U.T("随手兜",21,U.Ink,true),9),U.Margin(U.T("1.0.1",12,U.Faint),10,3)));
+        w.Content=new ScrollViewer{Content=U.Margin(HelpContent(status,Snip.LastDisplays),19,20,19,20),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        w.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape)w.Close();};
+        busy=true;try{w.ShowDialog();}finally{busy=false;}
+    }
+    StackPanel HelpContent(string status,string displays){
+        string version=Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+        var a=U.V(U.H(U.Img(U.Art("logo.png"),42,41),U.Margin(U.T("随手兜",21,U.Ink,true),9),U.Margin(U.T(version,12,U.Faint),10,3)));
         var names=new[]{"呼出或收起","收下当前剪贴板","框选截图"};
         for(int j=0;j<3;j++)a.Children.Add(U.Margin(U.Dock(U.T(names[j]),Keycap(keys[j+1]),null),0,11));
         foreach(string t in new[]{
@@ -138,9 +144,19 @@ internal sealed partial class Pocket{
             "减号收进托盘，点托盘图标可恢复。关闭按钮会退出并关闭所有贴屏窗口。显示“已占用”时，请用托盘菜单或面板按钮。",status}){
             var tx=U.T(t,13,U.Slate);tx.TextWrapping=TextWrapping.Wrap;tx.LineHeight=21;tx.TextTrimming=TextTrimming.None;a.Children.Add(U.Margin(tx,0,14));
         }
-        w.Content=new ScrollViewer{Content=U.Margin(a,19,20,19,20),VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        w.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape)w.Close();};
-        busy=true;try{w.ShowDialog();}finally{busy=false;}
+        if(!string.IsNullOrEmpty(displays)){
+            var label=U.T("复制屏幕参数",13,U.Blue,true);
+            var copy=U.Btn(U.H(U.Icon("copy",U.Blue,15),U.Margin(label,6)),
+                "复制软件版本、屏幕尺寸、缩放与坐标，不包含截图内容",()=>{
+                    try{Clipboard.SetText("随手兜 "+version+Environment.NewLine+displays);label.Text="已复制";}
+                    catch{label.Text="请重试";}
+                },U.Pale);
+            var details=U.T(displays,13,U.Slate);
+            details.TextWrapping=TextWrapping.Wrap;details.LineHeight=21;
+            var info=U.V(U.Dock(U.T("上次截图",14,U.Ink,true),copy,null),U.Margin(details,0,7));
+            a.Children.Add(U.Margin(U.Box(info,U.White,10,U.Line,12),0,14));
+        }
+        return a;
     }
     [STAThread]public static int Main(string[] args){
 #if QA
