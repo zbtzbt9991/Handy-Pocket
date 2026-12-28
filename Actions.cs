@@ -201,14 +201,22 @@ internal sealed partial class Pocket{
         }
     }
     void ForgetSelected(){Forget(Selected());}
-    void Clear(){Forget(shelf.Items.Where(p=>!p.Loved).ToList());}
-    void Forget(List<Piece> list){
+    void Clear(){Forget(shelf.Items.Where(p=>!p.Loved).ToList(),true);}
+    void Forget(List<Piece> list,bool clear=false){
+        if(busy||closing)return;
         if(!list.Any()){Flash("没有可清理的内容");return;}
-        string msg="移出这 "+list.Count+" 项？外部文件和文件夹会保留原样。";
-        if(list.Any(p=>p.Loved))msg+="\n所选内容包括收藏项目。";
-        if(list.Any(p=>p.Internal||p.Text))msg+="\n所选的兜内截图、剪贴板图片和文字将从本机记录中删除。";
-        if(MessageBox.Show(this,msg,"确认移出",MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
-        try{shelf.Forget(list);foreach(var p in list)thumbs.Remove(p.Id);Flash("已移出 "+list.Count+" 项");}
+        int hidden=clear ? list.Except(Visible()).Count() : 0;
+        var dialog=new RemovalDialog(this,list,clear,hidden);
+        var shade=new Border{Background=U.B(RemovalDialog.Scrim)};
+        busy=true;
+        root.Children.Add(shade);
+        try{
+            if(dialog.ShowDialog()!=true)return;
+        }finally{
+            root.Children.Remove(shade);
+            busy=false;
+        }
+        try{shelf.Forget(list);foreach(var p in list)thumbs.Remove(p.Id);Flash((clear?"已清理 ":"已移出 ")+list.Count+" 项");}
         catch(Exception e){Flash("部分操作未完成 · "+e.Message);}
         checkedItems.Clear();Render();
     }

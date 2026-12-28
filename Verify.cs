@@ -52,6 +52,66 @@ internal sealed partial class Pocket {
         ((MenuItem)filter.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
         Assert(w.kind=="文件","filter command");w.ResetFilters();
     }
+    static void DriveRemoval(Pocket w,Action command,string name,string route,string title,string detail){
+        int before=w.root.Children.Count;
+        Exception issue=null;
+        bool seen=false;
+        w.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{
+            var d=Application.Current.Windows.OfType<RemovalDialog>().Single();
+            seen=true;
+            try{
+                Assert(w.busy && w.root.Children.Count==before+1 && d.Owner==w, "modal state");
+                Assert(d.Title.Contains(title) && d.Description.Contains(detail),name+" "+d.Title+" "+d.Description);
+                Assert(d.Back.IsCancel && d.Back.IsDefault && !d.Confirm.IsDefault,"default action must be cancel");
+                Assert(d.Surface.ActualWidth<=400 && d.Surface.ActualHeight<420 && d.Surface.ActualHeight>180,"fit smallest panel");
+                var viewport=new Grid{Width=446,Height=642,Background=new VisualBrush(w.root)};
+                viewport.Children.Add(new Border{Background=new VisualBrush(d.Surface),Width=d.Surface.ActualWidth,
+                    Height=d.Surface.ActualHeight,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
+                Snap(viewport,446,642,"menu-remove-"+name);
+                if(name=="text"){
+                    // Render the centered dialog over just the middle of the synthetic window.
+                    var brush=new VisualBrush(viewport){ViewboxUnits=BrushMappingMode.Absolute,
+                        Viewbox=new Rect(0,174,446,294),Stretch=Stretch.Fill};
+                    Snap(new Grid{Background=brush},446,294,"menu-remove-preview");
+                }
+                if(route=="escape"){
+                    var key=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(d),Environment.TickCount,Key.Escape);
+                    key.RoutedEvent=Keyboard.PreviewKeyDownEvent;
+                    d.RaiseEvent(key);Assert(key.Handled,"escape handled");
+                }else if(route=="close")d.Close();
+                else{
+                    Button button=route=="ok"?d.Confirm:route=="x"?d.Dismiss:d.Back;
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                Assert(!d.IsVisible,"dialog closed");
+            }catch(Exception ex){issue=ex;if(d.IsVisible)d.Close();}
+        }));
+        command();
+        if(issue!=null)throw issue;
+        Assert(seen&&!w.busy&&w.root.Children.Count==before,name+" overlay cleanup");
+        Console.WriteLine("PASS removal "+name+" / "+route);
+    }
+    static void TryRemoval(Pocket w,Piece text,Piece disk,Piece img){
+        var before=File.ReadAllText(Path.Combine(Shelf.Root,"shelf.json"));
+        Action<Piece> menu=p=>w.ItemList(p).Items.OfType<MenuItem>().Last().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        DriveRemoval(w,()=>menu(text),"text","cancel","移出这条文字","无法撤销");
+        DriveRemoval(w,()=>menu(img),"image","escape","截图","从本机删除");
+        DriveRemoval(w,()=>menu(disk),"file","x","文件","原文件会保留");
+        w.Select(disk);w.Select(text);w.Select(img);
+        DriveRemoval(w,w.ForgetSelected,"mixed","cancel","3 项","原文件会保留");
+        Assert(w.checkedItems.Count==3,"cancel preserves checked items");
+        w.search.Text="取件";
+        DriveRemoval(w,()=>((MenuItem)w.OptionsList().Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)),
+            "clear","close","清理 4 项","3 项不在当前列表");
+        Assert(w.search.Text=="取件"&&w.shelf.Items.Count==5,"cancel preserves filtered view");
+        Assert(File.ReadAllText(Path.Combine(Shelf.Root,"shelf.json"))==before&&File.Exists(img.FileName)&&File.Exists(disk.FileName),"no side effects on cancel");
+        w.ResetFilters();
+        var demo=Enumerable.Range(0,500).Select(i=>new Piece{Type=new[]{"folder","picture","clip","file","link","text"}[i%6],
+            Value="临时条目",Loved=true}).ToList();
+        DriveRemoval(w,()=>w.Forget(demo),"max","escape","500 项","原文件和文件夹会保留");
+        var longTitle=new Piece{Type="text",Value=new string('字',120000)};
+        DriveRemoval(w,()=>w.Forget(new List<Piece>{longTitle}),"long","cancel","文字","无法撤销");
+    }
     static int Verify(){
         try{
             var app=new Application();Shelf.Root=Path.GetFullPath("qa_"+Guid.NewGuid().ToString("N").Substring(0,7));
@@ -83,6 +143,7 @@ internal sealed partial class Pocket {
             CheckMenu(w.ItemList(img),"menu-photo");
             Snap(w.root,446,642,"full");
             Assert(w.shelf.Items.Count==5,"expected five items");
+            TryRemoval(w,msg,disk,img);
             Assert(Package(new List<Piece>{msg,extra},false).GetText()==text+Environment.NewLine+extra.Value,"multi-text");
             Assert(Package(new List<Piece>{disk,img},true).GetFileDropList().Count==2,"multi-file");
             Assert(Package(new List<Piece>{img},false).GetImage()!=null,"bitmap");
@@ -92,9 +153,15 @@ internal sealed partial class Pocket {
             var result=Task.Run(async()=>await LocalOcr.ReadAsync(img.FileName)).GetAwaiter().GetResult();
             Console.WriteLine(result.Replace(Environment.NewLine," / "));
             Assert(result.Contains("文件")||result.Contains("截图"),"local OCR");
-            w.shelf.Forget(new[]{img,disk});
+            w.ResetFilters();w.Select(img);w.Select(disk);
+            DriveRemoval(w,w.ForgetSelected,"confirmed","ok","2 项","无法撤销");
             Assert(File.Exists(home)&&File.ReadAllText(home)=="日常测试"&&!File.Exists(img.FileName),"cleanup guard");
             var reopened=new Shelf();reopened.Load();Assert(reopened.Items.Count==3,"persistence after cleanup");
+            w.Love(msg);w.search.Text="取件";
+            DriveRemoval(w,w.Clear,"confirmed-clear","ok","清理 2 项","1 项不在当前列表");
+            var clean=new Shelf();clean.Load();
+            Assert(clean.Items.Count==1&&clean.Items[0].Id==msg.Id&&clean.Items[0].Loved,"clear preserves favorites");
+            w.Clear();Assert(!w.busy && w.shelf.Items.Count==1,"nothing to clear");
             Console.WriteLine("PASS "+LocalOcr.Status());return 0;
         }catch(Exception ex){Console.WriteLine(ex.ToString());return 1;}
     }

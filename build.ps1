@@ -9,7 +9,7 @@ try {
     $tests=@()
     if($Check){$f+=@('/target:exe','/define:QA,OVERLAY_TEST');$tests=@('tests\SnipPixels.cs','tests\SnipWindows.cs');if(!$Output){$Output='check.exe'}}
     else {$f+='/target:winexe';if(!$Output){$Output='Pocket.exe'}}
-    & "$fx\csc.exe" @f "/out:$Output" Ui.cs PocketMenus.cs Pocket.cs View.cs Mini.cs Actions.cs Shelf.cs Snip.cs LocalOcr.cs FloatNote.cs Verify.cs @tests
+    & "$fx\csc.exe" @f "/out:$Output" Ui.cs PocketMenus.cs RemovalDialog.cs Pocket.cs View.cs Mini.cs Actions.cs Shelf.cs Snip.cs LocalOcr.cs FloatNote.cs Verify.cs @tests
     if($LASTEXITCODE -ne 0){throw "Compilation failed"}
     Get-Item -LiteralPath $Output | Select-Object Name,Length
 } finally {Pop-Location}

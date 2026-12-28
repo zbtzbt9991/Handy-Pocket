@@ -16,7 +16,7 @@ using Forms=System.Windows.Forms;
 [assembly: AssemblyTitle("随手兜")]
 [assembly: AssemblyProduct("随手兜")]
 [assembly: AssemblyDescription("桌面浮动收纳和贴屏工具")]
-[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
 internal sealed partial class Pocket{
     [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
     [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
@@ -87,7 +87,7 @@ internal sealed partial class Pocket{
             else return;
             e.Handled=true;
         }
-        if(e.Key==Key.Delete&&!search.IsKeyboardFocusWithin&&checkedItems.Count>0){e.Handled=true;ForgetSelected();}
+        if(e.Key==Key.Delete&&!search.IsKeyboardFocusWithin&&checkedItems.Count>0){e.Handled=true;if(!e.IsRepeat)ForgetSelected();}
     }
     ContextMenu OptionsList(){
         var m=PocketMenus.Create(204);
