@@ -16,7 +16,7 @@ using Forms=System.Windows.Forms;
 [assembly: AssemblyTitle("随手兜")]
 [assembly: AssemblyProduct("随手兜")]
 [assembly: AssemblyDescription("桌面浮动收纳和贴屏工具")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 internal sealed partial class Pocket{
     [DllImport("user32.dll")]static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
     [DllImport("user32.dll")]static extern bool UnregisterHotKey(IntPtr h,int id);
@@ -25,6 +25,7 @@ internal sealed partial class Pocket{
     IntPtr hwnd;
     HwndSource source;
     Forms.NotifyIcon tray;
+    ContextMenu trayPopup;
     System.Drawing.Icon trayIcon;
     bool closing;
     void Install(){
@@ -38,18 +39,15 @@ internal sealed partial class Pocket{
             }
         }
         trayIcon=System.Drawing.Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location);
-        var menu=new Forms.ContextMenuStrip();
-        menu.Items.Add("显示随手兜",null,delegate{Present();});
-        menu.Items.Add("收下剪贴板",null,delegate{Hot(2);});
-        menu.Items.Add("框选截图",null,delegate{Hot(3);});
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("退出",null,delegate{ExitApp();});
-        tray=new Forms.NotifyIcon{Icon=trayIcon,ContextMenuStrip=menu,Text="随手兜 · "+keys[1],Visible=true};
-        tray.MouseClick+=(s,e)=>{if(e.Button==Forms.MouseButtons.Left)Present();};
+        tray=new Forms.NotifyIcon{Icon=trayIcon,Text="随手兜 · "+keys[1],Visible=true};
+        tray.MouseClick+=(s,e)=>{
+            if(e.Button==Forms.MouseButtons.Left)Present();
+            if(e.Button==Forms.MouseButtons.Right&&!busy)Dispatcher.BeginInvoke(new Action(TrayMenu));
+        };
         Closed+=delegate{
             closing=true;
             for(int j=1;j<=3;j++)UnregisterHotKey(hwnd,j);
-            source.RemoveHook(Messages);tray.Visible=false;menu.Dispose();tray.Dispose();trayIcon.Dispose();
+            source.RemoveHook(Messages);if(trayPopup!=null)trayPopup.IsOpen=false;tray.Visible=false;tray.Dispose();trayIcon.Dispose();
         };
         Render();
     }
@@ -91,17 +89,46 @@ internal sealed partial class Pocket{
         }
         if(e.Key==Key.Delete&&!search.IsKeyboardFocusWithin&&checkedItems.Count>0){e.Handled=true;ForgetSelected();}
     }
-    void Options(){
-        var m=Menu();MenuAction(m,"缩成桌面小兜",Little);MenuAction(m,"使用说明",Help);
-        MenuAction(m,"打开本机数据目录",()=>{try{Directory.CreateDirectory(Shelf.Root);Process.Start("explorer.exe","\""+Shelf.Root+"\"");}catch(Exception e){Flash(e.Message);}});
-        MenuAction(m,"清理未收藏的内容",Clear);
-        MenuAction(m,"退出随手兜",ExitApp);ShowMenu(m);
+    ContextMenu OptionsList(){
+        var m=PocketMenus.Create(204);
+        PocketMenus.Add(m,"缩成桌面小兜","compact",Little);
+        PocketMenus.Add(m,"使用说明","help",Help);
+        PocketMenus.Line(m);
+        PocketMenus.Add(m,"打开本机数据目录","folder",()=>{try{Directory.CreateDirectory(Shelf.Root);Process.Start("explorer.exe","\""+Shelf.Root+"\"");}catch(Exception e){Flash(e.Message);}});
+        PocketMenus.Add(m,"清理未收藏的内容","trash",Clear,danger:true);
+        PocketMenus.Line(m);
+        PocketMenus.Add(m,"退出随手兜","power",ExitApp);
+        return m;
+    }
+    void Options(){PocketMenus.Open(OptionsList(),optionsButton);}
+    ContextMenu QuickList(bool mini){
+        var m=PocketMenus.Create(215);
+        PocketMenus.Add(m,mini?"打开随手兜":"显示随手兜","compact",Present,keys[1]);
+        PocketMenus.Add(m,"收下剪贴板","paste",()=>Hot(2),keys[2]);
+        PocketMenus.Add(m,"框选截图","screen",ScreenShot,keys[3]);
+        PocketMenus.Line(m);
+        if(mini)PocketMenus.Add(m,"收进托盘","tray",()=>little.Hide());
+        PocketMenus.Add(m,"退出","power",ExitApp);
+        return m;
+    }
+    void TrayMenu(){
+        if(closing||!IsEnabled)return;
+        if(trayPopup!=null)trayPopup.IsOpen=false;
+        trayPopup=QuickList(false);
+        // The tray can be the only visible surface. Foreground its popup,
+        // not the hidden main window, so outside clicks dismiss it.
+        trayPopup.Opened+=delegate{
+            var src=PresentationSource.FromVisual(trayPopup) as HwndSource;
+            if(src!=null)SetForegroundWindow(src.Handle);
+        };
+        trayPopup.PlacementTarget=null;
+        trayPopup.IsOpen=true;
     }
     void Help(){
         string status;try{status=LocalOcr.Status();}catch{status="本机文字识别不可用";}
         var w=new Window{Title="随手兜  ·  使用说明",Width=410,Height=565,MaxHeight=SystemParameters.WorkArea.Height-15,ResizeMode=ResizeMode.NoResize,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
         U.Decorate(w);
-        var a=U.V(U.H(U.Img(U.Art("logo.png"),42,41),U.Margin(U.T("随手兜",21,U.Ink,true),9),U.Margin(U.T("1.0",12,U.Faint),10,3)));
+        var a=U.V(U.H(U.Img(U.Art("logo.png"),42,41),U.Margin(U.T("随手兜",21,U.Ink,true),9),U.Margin(U.T("1.0.1",12,U.Faint),10,3)));
         var names=new[]{"呼出或收起","收下当前剪贴板","框选截图"};
         for(int j=0;j<3;j++)a.Children.Add(U.Margin(U.Dock(U.T(names[j]),Keycap(keys[j+1]),null),0,11));
         foreach(string t in new[]{
@@ -125,6 +152,7 @@ internal sealed partial class Pocket{
             if(!first){wake.Set();return 0;}
             try{
                 var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
+                PocketMenus.ConfigureToolTips();
                 var win=new Pocket();app.MainWindow=win;
                 win.SourceInitialized+=delegate{win.Install();};
                 var r=ThreadPool.RegisterWaitForSingleObject(wake,(x,timedout)=>win.Dispatcher.BeginInvoke(new Action(()=>win.Present())),null,-1,false);

@@ -17,11 +17,48 @@ internal sealed partial class Pocket {
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
         using(var file=File.Create(name+".png"))png.Save(file);
     }
+    static void CheckMenu(ContextMenu m,string name){
+        m.Measure(new Size(520,800));
+        int width=(int)Math.Ceiling(m.DesiredSize.Width),height=(int)Math.Ceiling(m.DesiredSize.Height);
+        Assert(width>120&&height>60,"invalid menu bounds: "+name);
+        Snap(m,width,height,name);
+        foreach(var row in m.Items.OfType<MenuItem>()){
+            Assert(row.ActualHeight>=35 && row.ActualWidth>110,"menu row size "+name);
+            Assert(row.Icon!=null,"menu row missing icon "+name);
+        }
+        Console.WriteLine(name+" "+width+" x "+height);
+    }
+    static void MenuPreview(Pocket w) {
+        var c=w.OptionsList();
+        CheckMenu(c,"menu-options");
+        var filter=w.FilterList();
+        CheckMenu(filter,"menu-filter");
+        CheckMenu(w.QuickList(false),"menu-tray");
+        CheckMenu(w.QuickList(true),"menu-mini");
+        CheckMenu(w.search.ContextMenu,"menu-edit");
+        var note=new FloatNote("测试贴条",null,"便签");
+        CheckMenu(note.ContextMenu,"menu-note");
+        CheckMenu(note.Menu(false),"menu-fade");
+        note.Close();
+        var overlay=new Grid{Width=446,Height=642,Background=new VisualBrush(w.root)};
+        // Render the actual WPF options list against the empty window without
+        // capturing any desktop pixels or the user's local content.
+        var brush=new VisualBrush(c){Stretch=Stretch.None};
+        var size=c.RenderSize;
+        var anchor=w.optionsButton.TranslatePoint(new Point(w.optionsButton.ActualWidth,w.optionsButton.ActualHeight),w.root);
+        overlay.Children.Add(new Border{Width=size.Width,Height=size.Height,HorizontalAlignment=HorizontalAlignment.Left,
+            VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(anchor.X-size.Width+11,anchor.Y-3,0,0),Background=brush});
+        Snap(overlay,446,642,"menu-preview");
+        ((MenuItem)filter.Items[2]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert(w.kind=="文件","filter command");w.ResetFilters();
+    }
     static int Verify(){
         try{
             var app=new Application();Shelf.Root=Path.GetFullPath("qa_"+Guid.NewGuid().ToString("N").Substring(0,7));
+            PocketMenus.ConfigureToolTips();
             var w=new Pocket();w.Opacity=0;w.ShowActivated=false;w.ShowInTaskbar=false;w.Show();w.UpdateLayout();w.Hide();
             Snap(w.root,446,642,"empty");Console.WriteLine("empty layout rendered");
+            MenuPreview(w);
             var text="周末去山里走走，记得带相机。";
             var body=new DataObject();body.SetText(text);Assert(w.Accept(body),"text input");
             Assert(w.Accept(body)&&w.shelf.Items.Count==1,"duplicate text");
@@ -36,6 +73,7 @@ internal sealed partial class Pocket {
             var img=w.shelf.AddPicture(png,"截图");
             var t=w.shelf.Add("快递取件码  3-12-8062",false);
             w.Store();w.banner.Visibility=Visibility.Collapsed;
+            CheckMenu(w.ItemList(img),"menu-photo");
             Snap(w.root,446,642,"full");
             Assert(w.shelf.Items.Count==5,"expected five items");
             Assert(Package(new List<Piece>{msg,extra},false).GetText()==text+Environment.NewLine+extra.Value,"multi-text");

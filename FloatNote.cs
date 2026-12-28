@@ -38,7 +38,7 @@ public sealed class FloatNote : Window
         plain = text ?? "";
         Title = string.IsNullOrWhiteSpace(title) ? (image == null ? "文字贴条" : "图片贴条")
                                                  : title.Replace('\r', ' ').Replace('\n', ' ');
-        FontFamily = new FontFamily("Microsoft YaHei UI");
+        FontFamily = U.Font;
         FontSize = 13;
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
@@ -74,10 +74,7 @@ public sealed class FloatNote : Window
         copy.Click += delegate { Copy(false); };
         var fade = Tool("调整不透明度", "M12,3 A9,9 0 1 1 12,21 A9,9 0 1 1 12,3 Z M12,3 V21 M15,6 V18 M18,8 V16");
         fade.Click += delegate {
-            var menu = Menu(false);
-            menu.PlacementTarget = fade;
-            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-            menu.IsOpen = true;
+            PocketMenus.Open(Menu(false),fade);
         };
         var close = Tool("关闭贴条  Esc", "M5,5 L19,19 M19,5 L5,19", true);
         close.Click += delegate { Close(); };
@@ -169,46 +166,32 @@ public sealed class FloatNote : Window
         return button;
     }
 
-    ContextMenu Menu(bool full)
+    internal ContextMenu Menu(bool full)
     {
-        var menu = new ContextMenu { FontFamily = FontFamily, FontSize = 13 };
+        var menu = PocketMenus.Create(full ? 212 : 132);
+        ItemsControl opacity = menu;
         if (full)
         {
             if (body != null)
             {
-                var selected = new MenuItem { Header = "复制选中文字", InputGestureText = "Ctrl+C" };
-                selected.Click += delegate { Copy(true); };
+                var selected = PocketMenus.Add(menu, "复制选中文字", "select", () => Copy(true), "Ctrl+C");
                 menu.Opened += delegate { selected.IsEnabled = body.SelectionLength != 0; };
-                menu.Items.Add(selected);
             }
-            var all = new MenuItem { Header = original == null ? "复制全文" : "复制原图",
-                                     InputGestureText = original == null ? "" : "Ctrl+C" };
-            all.Click += delegate { Copy(false); };
-            menu.Items.Add(all);
+            PocketMenus.Add(menu, original == null ? "复制全文" : "复制原图", "copy",
+                            () => Copy(false), original == null ? "" : "Ctrl+C");
             if (original != null)
-            {
-                var reset = new MenuItem { Header = "还原大小", InputGestureText = "Ctrl+0" };
-                reset.Click += delegate { Zoom(0, Center()); };
-                menu.Items.Add(reset);
-            }
-            menu.Items.Add(new Separator());
+                PocketMenus.Add(menu, "还原大小", "reset", () => Zoom(0, Center()), "Ctrl+0");
+            PocketMenus.Line(menu);
+            opacity = PocketMenus.Add(menu, "不透明度", "fade");
         }
-        var category = new MenuItem { Header = "不透明度" };
-        if (full) menu.Items.Add(category);
         foreach (var value in new[] { 100, 90, 75, 60, 40 })
         {
             int amount = value;
-            var choice = new MenuItem { Header = amount.ToString() + "%" };
-            choice.Click += delegate { Opacity = amount / 100.0; };
+            var choice = PocketMenus.Add(opacity, amount.ToString() + "%", "fade",
+                            () => Opacity = amount / 100.0, tick:Math.Abs(Opacity - amount / 100.0) < .001);
             menu.Opened += delegate { choice.IsChecked = Math.Abs(Opacity - amount / 100.0) < .001; };
-            (full ? category.Items : menu.Items).Add(choice);
         }
-        if (full)
-        {
-            var close = new MenuItem { Header = "关闭贴条", InputGestureText = "Esc" };
-            close.Click += delegate { Close(); };
-            menu.Items.Add(close);
-        }
+        if (full) PocketMenus.Add(menu, "关闭贴条", "x", () => Close(), "Esc");
         return menu;
     }
 

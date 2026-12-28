@@ -27,6 +27,19 @@ internal static class U{
       <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='.45'/></Trigger>
     </ControlTemplate.Triggers></ControlTemplate>");
     static Dictionary<string,string> paths=new Dictionary<string,string>{
+     {"compact","M4 3H20Q22 3 22 5V12Q22 15 19 17L14 20Q12 21.5 10 20L5 17Q2 15 2 12V5Q2 3 4 3ZM8 10L12 14L16 10"},
+     {"help","M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M9 9C9 5 15 5 15 9C15 11 12 11 12 13.5M12 17v.15"},
+     {"power","M12 2V12M6 5Q2 8 3 14A9.3 9.3 0 0 0 21 14Q22 8 18 5"},
+     {"layers","M2 7L12 2L22 7L12 12ZM2 12L12 17L22 12M2 17L12 22L22 17"},
+     {"image","M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM4 18L10 12L14 16L17 13L21 17M17 8A1.6 1.6 0 1 1 13.8 8A1.6 1.6 0 1 1 17 8"},
+     {"select","M8 3H4Q3 3 3 4V8M16 3H20Q21 3 21 4V8M3 16V20Q3 21 4 21H8M16 21H20Q21 21 21 20V16M7.5 12L11 15.5L16.5 9"},
+     {"tray","M5 5H19L22 13V19Q22 20 21 20H3Q2 20 2 19V13ZM2 13H8L10 16H14L16 13H22"},
+     {"fade","M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 3V21M15 6V18M18 9V15"},
+     {"reset","M4 5V11H10M4 11A8.5 8.5 0 1 1 6 18"},
+     {"save","M12 3V15M7 10L12 15L17 10M4 16V20H20V16"},
+     {"cut","M9 7A3.2 3.2 0 1 1 2.6 7A3.2 3.2 0 1 1 9 7M9 17A3.2 3.2 0 1 1 2.6 17A3.2 3.2 0 1 1 9 17M8 9L20 21M8 15L20 3"},
+     {"undo","M8 4L3 9L8 14M4 9H15A5.5 5.5 0 0 1 15 20H9"},
+     {"redo","M16 4L21 9L16 14M20 9H9A5.5 5.5 0 0 0 9 20H15"},
      {"pin","M9 3H15M10 3V10L6 14V16H18V14L14 10V3M12 16V22"},
      {"min","M5 12H19"},{"x","M6 6L18 18M18 6L6 18"},
      {"dots","M5 12h.6M12 12h.6M19 12h.6"},
@@ -49,6 +62,7 @@ internal static class U{
      {"keys","M4 5H20Q22 5 22 7V17Q22 19 20 19H4Q2 19 2 17V7Q2 5 4 5Z M6 9H6.2M10 9H10.2M14 9H14.2M18 9H18.2 M6 12H6.2M10 12H10.2M14 12H14.2M18 12H18.2 M8 15H16"},
      {"eye","M2 12Q12 -3 22 12Q12 27 2 12 M15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12"}
     };
+    public static Geometry IconData(string name){var g=Geometry.Parse(paths[name]);g.Freeze();return g;}
     public static Style ScrollStyle(){
         return (Style)XamlReader.Parse(@"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>
           <Setter Property='Width' Value='9'/><Setter Property='MinWidth' Value='0'/>
@@ -93,7 +107,7 @@ internal static class U{
     }
     public static Button Btn(UIElement child,string hint,Action cb,string bg=Clear,double h=32){
         var b=new Button{Content=child,Template=btnTemplate,Background=B(bg),BorderThickness=new Thickness(0),Padding=new Thickness(8,0,8,0),Cursor=Cursors.Hand,Height=h,HorizontalContentAlignment=Align.Center};
-        if(!String.IsNullOrEmpty(hint))b.ToolTip=hint;
+        if(!String.IsNullOrEmpty(hint)){b.ToolTip=hint;System.Windows.Automation.AutomationProperties.SetName(b,hint);}
         b.Click+=(s,e)=>{e.Handled=true;cb();};return b;
     }
     public static Button IB(string id,string hint,Action cb,string color=Slate,double size=17,bool fill=false){

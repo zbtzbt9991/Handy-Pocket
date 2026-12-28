@@ -34,8 +34,7 @@ internal sealed partial class Pocket{
             };
             tileFace.MouseLeftButtonUp+=(s,e)=>{tileFace.ReleaseMouseCapture();if(click)Present();click=false;};
             tileFace.MouseRightButtonUp+=delegate{
-                var m=Menu();MenuAction(m,"打开随手兜",Present);MenuAction(m,"收下剪贴板",()=>Hot(2));MenuAction(m,"框选截图",ScreenShot);
-                MenuAction(m,"收进托盘",()=>little.Hide());MenuAction(m,"退出",ExitApp);
+                var m=QuickList(true);
                 m.PlacementTarget=tileFace;m.IsOpen=true;
             };
             little.PreviewDragOver+=(s,e)=>{Over(s,e);tileFace.Background=U.B(e.Effects==DragDropEffects.Copy?"#DCE9FF":U.White);};

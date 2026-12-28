@@ -8,7 +8,7 @@ try {
     foreach($lib in 'Foundation','Globalization','Media','Graphics','Storage'){$f+="/r:$env:WINDIR\System32\WinMetadata\Windows.$lib.winmd"}
     if($Check){$f+=@('/target:exe','/define:QA');if(!$Output){$Output='check.exe'}}
     else {$f+='/target:winexe';if(!$Output){$Output='Pocket.exe'}}
-    & "$fx\csc.exe" @f "/out:$Output" Ui.cs Pocket.cs View.cs Mini.cs Actions.cs Shelf.cs Snip.cs LocalOcr.cs FloatNote.cs Verify.cs
+    & "$fx\csc.exe" @f "/out:$Output" Ui.cs PocketMenus.cs Pocket.cs View.cs Mini.cs Actions.cs Shelf.cs Snip.cs LocalOcr.cs FloatNote.cs Verify.cs
     if($LASTEXITCODE -ne 0){throw "Compilation failed"}
     Get-Item -LiteralPath $Output | Select-Object Name,Length
 } finally {Pop-Location}

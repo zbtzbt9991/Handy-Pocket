@@ -160,23 +160,32 @@ internal sealed partial class Pocket{
         }catch(Exception e){Flash("无法识别 · "+e.Message);}
         finally{working=false;}
     }
-    void Actions(Piece p){
-        var m=Menu();MenuAction(m,"选择此项",()=>Select(p),checkedItems.Contains(p.Id));
-        MenuAction(m,p.Loved?"取消收藏":"收藏",()=>Love(p));
-        if(p.Text)MenuAction(m,"查看或编辑",()=>Editor(p.Value,p));
-        if(p.Text||p.Picture)MenuAction(m,"贴在屏幕上",()=>Stick(p));
+    ContextMenu ItemList(Piece p){
+        var m=PocketMenus.Create(202);
+        PocketMenus.Add(m,"选择此项","select",()=>Select(p),tick:checkedItems.Contains(p.Id));
+        PocketMenus.Add(m,p.Loved?"取消收藏":"收藏","star",()=>Love(p));
+        PocketMenus.Line(m);
+        if(p.Text)PocketMenus.Add(m,"查看或编辑","note",()=>Editor(p.Value,p));
+        if(p.Text||p.Picture)PocketMenus.Add(m,"贴在屏幕上","pin",()=>Stick(p));
         if(p.Picture){
-            MenuAction(m,"提取文字",()=>Recognize(p));
-            if(!String.IsNullOrWhiteSpace(p.OCR))MenuAction(m,"查看已识别的文字",()=>Editor(p.OCR,null,"识别结果 · 请核对"));
-            MenuAction(m,"复制图像像素",()=>{try{Clipboard.SetImage(Shelf.Decode(p.FileName));Flash("已复制图片");}catch(Exception e){Flash(e.Message);}});
+            PocketMenus.Add(m,"提取文字","ocr",()=>Recognize(p));
+            if(!String.IsNullOrWhiteSpace(p.OCR))PocketMenus.Add(m,"查看已识别的文字","text",()=>Editor(p.OCR,null,"识别结果 · 请核对"));
+            PocketMenus.Add(m,"复制图像像素","copy",()=>{try{Clipboard.SetImage(Shelf.Decode(p.FileName));Flash("已复制图片");}catch(Exception e){Flash(e.Message);}});
         }
         if(!p.Text){
-            MenuAction(m,"在文件夹中显示",()=>Reveal(p));
-            MenuAction(m,"复制完整路径",()=>CopyPlain(p.FileName));
-            if(p.Internal)MenuAction(m,"另存图片",()=>SavePhoto(p));
+            if(p.Picture)PocketMenus.Line(m);
+            PocketMenus.Add(m,"在文件夹中显示","folder",()=>Reveal(p));
+            PocketMenus.Add(m,"复制完整路径","link",()=>CopyPlain(p.FileName));
+            if(p.Internal)PocketMenus.Add(m,"另存图片","save",()=>SavePhoto(p));
         }
-        m.Items.Add(new Separator());
-        MenuAction(m,"移出随手兜",()=>Forget(new List<Piece>{p}));ShowMenu(m);
+        PocketMenus.Line(m);
+        PocketMenus.Add(m,"移出随手兜","trash",()=>Forget(new List<Piece>{p}),danger:true);
+        return m;
+    }
+    void Actions(Piece p,Button anchor=null){
+        var m=ItemList(p);
+        if(anchor!=null)PocketMenus.Open(m,anchor);
+        else {m.PlacementTarget=this;m.IsOpen=true;}
     }
     void SavePhoto(Piece p){
         var dialog=new Microsoft.Win32.SaveFileDialog{Title="另存图片",Filter="PNG 图片|*.png",FileName="随手兜_"+p.Id.Substring(0,15)+".png",OverwritePrompt=true};
@@ -200,6 +209,7 @@ internal sealed partial class Pocket{
         var w=new Window{Title=label??(current==null?"新便签":"编辑文字"),Width=420,Height=345,MinWidth=344,MinHeight=245,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false};
         U.Decorate(w);
         var area=new TextBox{Text=value??"",FontSize=15,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,AcceptsTab=true,Padding=new Thickness(11),Background=U.B(U.White),Foreground=U.B(U.Ink),BorderThickness=new Thickness(0),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,MaxLength=120000};
+        PocketMenus.ForText(area);
         var dock=new DockPanel{Margin=new Thickness(14)};
         var box=U.Box(area,U.White,10,U.Line,3);
         Action save=()=>{

@@ -26,7 +26,7 @@ internal sealed partial class Pocket : Window {
     TextBlock prompt,titleAll,footText;
     TextBox search;
     Border hero,banner,footer;
-    Button favTab,allTab,pin,mark,goSearch;
+    Button favTab,allTab,pin,mark,goSearch,optionsButton,filterButton;
     bool onlyFav=false,busy=false,dragging=false,working=false;
     Point down;
     Piece pressed;
@@ -68,7 +68,8 @@ internal sealed partial class Pocket : Window {
         var title=U.H(logo,U.Margin(U.T("随手兜",18,U.Ink,true),8));
         pin=U.IB("pin","窗口置顶",ToggleTop);
         var compact=U.Btn(U.T("小兜",12,U.Blue,true),"缩成悬浮小兜，方便跨窗口拖放",Little,U.Pale,27);
-        var buttons=U.H(U.Margin(compact,0,0,5),pin,U.IB("keys","快捷键与使用说明",Help,U.Slate,19),U.IB("dots","更多操作",Options,U.Slate,19),
+        optionsButton=U.IB("dots","更多操作",Options,U.Slate,19);
+        var buttons=U.H(U.Margin(compact,0,0,5),pin,U.IB("keys","快捷键与使用说明",Help,U.Slate,19),optionsButton,
             U.Margin(new Border{Width=1,Height=14,Background=U.B(U.Line)},6,0,6),
             U.IB("min","收起到系统托盘  Esc",HidePanel),U.IB("x","退出随手兜",ExitApp));
         var row=U.Dock(title,buttons,null);row.Background=U.B(U.Clear);row.Height=54;
@@ -115,8 +116,10 @@ internal sealed partial class Pocket : Window {
         titleAll=U.T("全部",14,U.Blue,true);
         allTab=U.Btn(titleAll,"全部内容",()=>{onlyFav=false;Render();});
         favTab=U.Btn(U.T("收藏"),"只看收藏",()=>{onlyFav=true;Render();});
-        var left=U.H(allTab,U.Margin(favTab,3),U.Margin(U.IB("filter","按类型筛选",FilterMenu,U.Slate,15),1));
+        filterButton=U.IB("filter","按类型筛选",FilterMenu,U.Slate,15);
+        var left=U.H(allTab,U.Margin(favTab,3),U.Margin(filterButton,1));
         search=new TextBox{BorderThickness=new Thickness(0),FontSize=13,Background=U.B(U.Clear),Padding=new Thickness(0,1,0,1),VerticalContentAlignment=VerticalAlignment.Center,Foreground=U.B(U.Ink),CaretBrush=U.B(U.Blue)};
+        PocketMenus.ForText(search);
         prompt=U.T("搜索",13,U.Faint);prompt.IsHitTestVisible=false;
         var layer=new Grid();layer.Children.Add(prompt);layer.Children.Add(search);
         goSearch=U.IB("x","清除搜索",()=>{search.Clear();search.Focus();},U.Faint,14);goSearch.Width=21;goSearch.Height=24;goSearch.Visibility=Visibility.Collapsed;
@@ -126,7 +129,18 @@ internal sealed partial class Pocket : Window {
         var row=U.Dock(left,field,null);row.Height=56;return row;
     }
     string kind="";
-    void FilterMenu(){var c=Menu();foreach(var x in new[]{"","文件","文件夹","图片","文字","链接"}){string category=x;MenuAction(c,x==""?"所有类型":x,()=>{kind=category;Render();},kind==x);}ShowMenu(c);}
+    ContextMenu FilterList(){
+        var c=PocketMenus.Create(161);
+        var types=new[]{"","文件","文件夹","图片","文字","链接"};
+        var icons=new[]{"layers","file","folder","image","text","link"};
+        for(int j=0;j<types.Length;j++){
+            if(j==1)PocketMenus.Line(c);
+            string category=types[j];
+            PocketMenus.Add(c,category==""?"所有类型":category,icons[j],()=>{kind=category;Render();},tick:kind==category);
+        }
+        return c;
+    }
+    void FilterMenu(){PocketMenus.Open(FilterList(),filterButton,false);}
     IEnumerable<Piece> Visible(){
         var q=search.Text.Trim();
         return shelf.Items.Where(i=>(!onlyFav||i.Loved)&&(kind==""||i.Category==kind)&&(q==""||i.Value.IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0||(i.OCR??"").IndexOf(q,StringComparison.OrdinalIgnoreCase)>=0));
@@ -194,7 +208,9 @@ internal sealed partial class Pocket : Window {
         if(p.Picture)right.Children.Add(U.IB("ocr","提取图片中的文字",()=>Recognize(p),U.Blue));
         if(p.Picture||p.Text)right.Children.Add(U.IB("pin","贴在屏幕上",()=>Stick(p)));
         right.Children.Add(U.IB("copy",p.Internal?"复制图片":p.Text?"复制文字":"复制文件",()=>CopyOne(p)));
-        right.Children.Add(U.IB("dots","更多",()=>Actions(p)));
+        Button more=null;
+        more=U.IB("dots","更多",()=>Actions(p,more));
+        right.Children.Add(more);
         var inner=U.Dock(U.H(tick,U.Margin(Thumb(p),3,0,10)),right,labels);
         var card=U.Box(inner,selected?"#EEF4FF":U.White,12,selected?"#80A7FF":U.Line);
         card.Height=69;card.Padding=new Thickness(5,0,6,0);card.Margin=new Thickness(0,0,1,8);
@@ -239,9 +255,5 @@ internal sealed partial class Pocket : Window {
         var t=U.T(msg,13,U.White);t.TextWrapping=TextWrapping.Wrap;banner.Child=t;banner.Visibility=Visibility.Visible;
         flash.Stop();flash.Start();
     }
-    ContextMenu Menu(){return new ContextMenu{FontFamily=U.Font,FontSize=14,Placement=PlacementMode.MousePoint,MinWidth=170,Padding=new Thickness(4)};}
-    void MenuAction(ContextMenu c,string text,Action action,bool tick=false){
-        var mi=new MenuItem{Header=text,Padding=new Thickness(9,7,13,7),IsChecked=tick};mi.Click+=delegate{action();};c.Items.Add(mi);
-    }
-    void ShowMenu(ContextMenu c){c.PlacementTarget=this;c.IsOpen=true;}
+
 }
